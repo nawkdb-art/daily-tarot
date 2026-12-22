@@ -94,16 +94,16 @@
     font-size: 15px;
     font-weight: 800;
     letter-spacing: -0.02em;
+    line-height: 1.25;
     color: var(--forest);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    word-break: keep-all;
   }
   .brand-sub {
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.02em;
     color: var(--ink-mute);
+    white-space: nowrap;
   }
 
   .nav-pills {
@@ -276,18 +276,19 @@
   }
   .ref-slot-top {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 3px;
     min-width: 0;
   }
   .ref-slot-title {
-    font-size: 11.5px;
+    flex: 1;
+    min-width: 0;
+    font-size: 11px;
     font-weight: 800;
+    line-height: 1.25;
     color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    word-break: keep-all;
   }
   .badge-req {
     font-size: 9.5px;
@@ -300,11 +301,10 @@
   }
   .ref-slot-sub {
     font-size: 10px;
+    line-height: 1.3;
     color: var(--ink-mute);
     margin-top: -3px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    word-break: keep-all;
   }
   .ref-box {
     position: relative;
@@ -924,6 +924,16 @@
   }
   .btn-danger-soft:active { transform: scale(0.97); }
   .hidden { display: none !important; }
+
+  @media (max-width: 480px) {
+    .topbar-inner { padding: 10px 12px; gap: 8px; }
+    .brand { gap: 8px; }
+    .brand-mark { width: 32px; height: 32px; border-radius: 9px; }
+    .brand-title { font-size: 14px; }
+    .brand-sub { font-size: 10px; }
+    .nav-pill { padding: 7px 10px; font-size: 12.5px; }
+    .wrap { padding: 16px 12px calc(36px + env(safe-area-inset-bottom)); }
+  }
 
   /* Focus, press feedback & reduced motion (ui-ux-pro-max) */
   :where(button, a, input, textarea, select, label, [tabindex]):focus-visible {
