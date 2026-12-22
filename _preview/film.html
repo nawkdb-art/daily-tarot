@@ -1,0 +1,2359 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>필름 스냅 사진 생성</title>
+<style>
+  /* ============================================================
+     필름 스냅 사진 생성 — design pass (unslop + ui-ux-pro-max)
+
+     Product   레퍼런스·촬영 축·필름 효과를 골라 영문 프롬프트를 만드는 아날로그 사진 스튜디오
+     Character 따뜻하고 차분한, 크림색 종이와 짙은 녹색 잉크 (warm · analog · composed)
+     World     크림빛 작업대 위의 딥그린 잉크 프루프와 필름 슬리브
+     Moments   라이브 프리뷰 카드(짙은 녹색)와 레퍼런스 슬롯의 사진
+     Signature hairline 테두리, 하나의 딥그린 포인트, 단색 라인 아이콘
+     ============================================================ */
+  :root {
+    color-scheme: light;
+    --bg: #f5f2ea;
+    --surface: #fffdf8;
+    --surface-2: #eeeae0;
+    --border: #e0dbcf;
+    --border-strong: #cbc4b5;
+    --forest: #1b3228;
+    --forest-2: #254236;
+    --forest-soft: #e4ebe7;
+    --accent: #9a4f28;
+    --accent-soft: #f5e9e2;
+    --ink: #1c221e;
+    --ink-sub: #565d57;
+    --ink-mute: #646b65;
+    --danger: #a53c34;
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  input::placeholder, textarea::placeholder { color: var(--ink-mute); opacity: 1; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    line-height: 1.5;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  button, input, textarea, select {
+    font-family: inherit;
+    color: inherit;
+  }
+
+  /* Top Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(245, 242, 234, 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--forest);
+    color: #f5f3ee;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-size: 16px;
+  }
+  .brand-text { min-width: 0; }
+  .brand-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--forest);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brand-sub {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--ink-mute);
+  }
+
+  .nav-pills {
+    display: inline-flex;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 3px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .nav-pill {
+    border: 0;
+    background: transparent;
+    padding: 7px 14px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-sub);
+    cursor: pointer;
+    white-space: nowrap;
+    min-height: 40px;
+    transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
+  }
+  .nav-pill:active { transform: scale(0.97); }
+  .nav-pill.active {
+    background: var(--surface);
+    color: var(--forest);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  /* Layout */
+  .wrap {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 20px 16px calc(36px + env(safe-area-inset-bottom));
+  }
+
+  .hero {
+    margin-bottom: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .hero h1 {
+    margin: 0;
+    font-size: clamp(24px, 5vw, 34px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--forest);
+    line-height: 1.2;
+  }
+  .hero p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink-sub);
+    line-height: 1.55;
+    max-width: 46em;
+  }
+
+  .studio-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (min-width: 960px) {
+    .studio-grid {
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 22px;
+    }
+    .preview-col {
+      position: sticky;
+      top: 78px;
+    }
+  }
+
+  .main-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    min-width: 0;
+  }
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .card-head h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--forest);
+    letter-spacing: -0.02em;
+  }
+  .card-head p {
+    margin: 3px 0 0;
+    font-size: 13px;
+    color: var(--ink-sub);
+  }
+
+  .btn-soft {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 8px 12px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .btn-soft:active { transform: scale(0.97); }
+  .btn-soft:hover { background: var(--surface-2); }
+  .btn-soft .ic, .btn-forest .ic, .preview-btn-light .ic, .preview-btn-outline .ic { flex-shrink: 0; }
+
+  .btn-forest {
+    border: 1px solid var(--forest);
+    background: var(--forest);
+    color: #f7f4ec;
+    padding: 10px 14px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-forest:active { transform: scale(0.98); }
+  .btn-forest:hover { background: var(--forest-2); }
+
+  /* Reference Image Slots (always 3 across, compact!) */
+  .ref-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ref-slot {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .ref-slot-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px;
+    min-width: 0;
+  }
+  .ref-slot-title {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .badge-req {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .ref-slot-sub {
+    font-size: 10px;
+    color: var(--ink-mute);
+    margin-top: -3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ref-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    border: 1.5px dashed var(--border-strong);
+    background: var(--surface);
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    color: var(--ink-mute);
+    font-size: 10.5px;
+    line-height: 1.3;
+    text-align: center;
+    padding: 4px;
+  }
+  .ref-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .ref-remove {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(28, 34, 30, 0.78);
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .ref-meta {
+    font-size: 10px;
+    color: var(--ink-sub);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ref-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .ref-upload-label, .ref-pick-btn {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 6px 3px;
+    text-align: center;
+    cursor: pointer;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .ref-upload-label input { display: none; }
+
+  /* Reference Gallery Sheet */
+  .gal-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .gal-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .gal-thumb {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--surface);
+  }
+  .gal-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .gal-del {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(28, 34, 30, 0.78);
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .gal-name {
+    font-size: 10px;
+    color: var(--ink-sub);
+    padding: 4px 6px 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gal-assign {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    padding: 3px 5px 6px;
+  }
+  .gal-assign button {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 6px;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 4px 1px;
+    cursor: pointer;
+  }
+  .gal-assign button:active { background: var(--forest-soft); }
+
+  /* Identity Lock Row */
+  .sub-bar {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .sub-bar-label {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .pill {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink-sub);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+  }
+  .pill.active {
+    background: var(--forest);
+    border-color: var(--forest);
+    color: #f7f4ec;
+  }
+  .pill:active { transform: scale(0.97); }
+
+  /* Preset Recipes */
+  .recipe-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+    gap: 9px;
+  }
+  .recipe-card {
+    text-align: left;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 12px;
+    cursor: pointer;
+    min-height: 76px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  }
+  .recipe-card:active { transform: scale(0.98); }
+  .recipe-card.active {
+    background: var(--forest);
+    border-color: var(--forest);
+    color: #f5f3ee;
+  }
+  .recipe-title {
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+  .recipe-desc {
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--ink-sub);
+  }
+  .recipe-card.active .recipe-desc {
+    color: rgba(245, 243, 238, 0.78);
+  }
+
+  /* Shooting Axes */
+  .axis-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .axis-item {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .axis-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .axis-name {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .axis-tools {
+    display: inline-flex;
+    gap: 5px;
+  }
+  .icon-btn {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink-sub);
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+  }
+  .icon-btn:active { transform: scale(0.94); }
+  .icon-btn svg { width: 16px; height: 16px; }
+  .icon-btn.locked {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Film Sliders */
+  .slider-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+  }
+  @media (max-width: 600px) {
+    .slider-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .slider-item {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .slider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .slider-val {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--forest);
+    background: var(--forest-soft);
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .slider-item input[type="range"] {
+    width: 100%;
+    accent-color: var(--forest);
+    height: 28px;
+    cursor: pointer;
+  }
+  .slider-ends {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--ink-mute);
+    margin-top: -4px;
+  }
+  .slider-en {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11px;
+    color: var(--accent);
+    line-height: 1.35;
+  }
+
+  /* Form Fields */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .field:last-child { margin-bottom: 0; }
+  .field label {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .field textarea, .field input[type="text"] {
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 11px 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .field textarea:focus, .field input[type="text"]:focus {
+    outline: 2px solid var(--forest);
+    outline-offset: 1px;
+    border-color: var(--forest);
+    background: var(--surface);
+  }
+
+  /* Live Preview Sidebar (Forest Green!) */
+  .preview-card {
+    background: var(--forest);
+    color: #f7f4ec;
+    border-radius: 16px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .preview-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .preview-title {
+    margin: 2px 0 0;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .preview-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: rgba(247, 244, 236, 0.82);
+  }
+  .prompt-box {
+    background: #fbf9f4;
+    color: #1c221e;
+    border-radius: 10px;
+    padding: 13px;
+    max-height: 330px;
+    overflow-y: auto;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11.8px;
+    line-height: 1.58;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+  }
+  .preview-stats {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: rgba(247, 244, 236, 0.82);
+  }
+  .preview-btn-light {
+    border: 0;
+    background: #f1efe7;
+    color: var(--forest);
+    border-radius: 9px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .preview-btn-light:active { transform: scale(0.98); }
+  .preview-btn-outline {
+    border: 1px solid rgba(247, 244, 236, 0.3);
+    background: rgba(255, 255, 255, 0.06);
+    color: #f7f4ec;
+    border-radius: 9px;
+    padding: 11px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+  }
+  .preview-btn-outline:active { transform: scale(0.98); }
+  .preview-btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .preview-note {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: rgba(247, 244, 236, 0.8);
+    margin: 0;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(16px);
+    background: var(--forest);
+    color: #f5f3ee;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 90;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Variations Drawer / Modal */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 26, 22, 0.52);
+    z-index: 80;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 14px;
+  }
+  @media (min-width: 720px) {
+    .sheet-backdrop { align-items: center; }
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet {
+    width: 100%;
+    max-width: 680px;
+    max-height: 84vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+  }
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .sheet-head h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--forest);
+  }
+  .var-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+    padding: 12px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .var-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--forest);
+  }
+  .var-prompt {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--ink-sub);
+    max-height: 110px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+  }
+
+  /* History Tab */
+  .hist-empty {
+    text-align: center;
+    padding: 40px 18px;
+    color: var(--ink-mute);
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+  .hist-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    padding: 14px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hist-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .hist-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--forest);
+  }
+  .hist-date {
+    font-size: 11.5px;
+    color: var(--ink-mute);
+    margin-top: 2px;
+  }
+  .hist-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .hist-tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--ink-sub);
+  }
+  .hist-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .btn-danger-soft {
+    border: 1px solid rgba(165, 60, 52, 0.35);
+    background: #fdf4f2;
+    color: var(--danger);
+    padding: 8px 12px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 40px;
+  }
+  .btn-danger-soft:active { transform: scale(0.97); }
+  .hidden { display: none !important; }
+
+  /* Focus, press feedback & reduced motion (ui-ux-pro-max) */
+  :where(button, a, input, textarea, select, label, [tabindex]):focus-visible {
+    outline: 2px solid var(--forest);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  .preview-card :focus-visible { outline-color: #f7f4ec; }
+  .recipe-card:active { transform: scale(0.98); }
+  .ref-upload-label:active, .ref-pick-btn:active, .gal-assign button:active { transform: scale(0.97); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></div>
+      <div class="brand-text">
+        <div class="brand-title">필름 스냅 사진 생성</div>
+        <div class="brand-sub">FILM SNAP STUDIO</div>
+      </div>
+    </div>
+    <nav class="nav-pills" role="tablist">
+      <button class="nav-pill active" id="tabStudio" type="button">새 요청</button>
+      <button class="nav-pill" id="tabHistory" type="button">히스토리 (<span id="histCount">0</span>)</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- STUDIO VIEW -->
+  <section id="viewStudio">
+    <div class="hero">
+      <h1>나만의 필름 스냅을 설계하세요.</h1>
+      <p>레퍼런스, 촬영 구도, 필름 질감을 조합해 영문 프롬프트를 바로 복사하거나 달콩에게 이미지 생성을 요청할 수 있어요.</p>
+    </div>
+
+    <div class="studio-grid">
+      <div class="main-col">
+
+        <!-- 1. Reference Images -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>레퍼런스 이미지</h2>
+              <p>인물과 스타일 기준을 따로 지정하세요. 올린 사진은 갤러리에 자동 저장돼요.</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn-soft" id="openGalleryBtn" type="button">사진 관리 (<span id="galCount">0</span>)</button>
+              <button class="btn-soft" id="clearAllRefsBtn" type="button">슬롯 비우기</button>
+            </div>
+          </div>
+          <div class="ref-grid" id="refGrid"></div>
+
+          <div class="sub-bar">
+            <div class="sub-bar-label">정체성 고정 범위</div>
+            <div class="pill-row" id="identityRow"></div>
+          </div>
+        </section>
+
+        <!-- 2. Preset Recipes -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>프리셋 레시피</h2>
+              <p>카테고리별로 스냅 구성을 골라 적용하거나, 내 조합을 새 레시피로 저장하세요.</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn-soft" id="openSaveRecipeBtn" type="button">+ 내 레시피 추가</button>
+              <button class="btn-soft" id="customModeBtn" type="button">직접 조합</button>
+            </div>
+          </div>
+          <div class="pill-row" id="recipeCatRow" style="margin-bottom:12px;"></div>
+          <div id="saveRecipeBox" class="hidden" style="border:1px solid var(--border-strong);background:var(--bg);border-radius:12px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:12.5px;font-weight:800;color:var(--forest);">현재 조합을 새 레시피로 저장</div>
+            <input id="newRecipeTitle" type="text" placeholder="레시피 이름 (예: 성수 골목 필름)" style="border:1px solid var(--border-strong);background:var(--surface);border-radius:9px;padding:8px 10px;font-size:13px;">
+            <input id="newRecipeDesc" type="text" placeholder="한 줄 느낌 (예: 오후 역광과 낮은 시선)" style="border:1px solid var(--border-strong);background:var(--surface);border-radius:9px;padding:8px 10px;font-size:13px;">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <select id="newRecipeCat" style="flex:1;min-width:120px;border:1px solid var(--border-strong);background:var(--surface);border-radius:9px;padding:8px 10px;font-size:12.5px;">
+                <option value="indoor">실내 · 창가</option>
+                <option value="street">거리 · 일상</option>
+                <option value="night">야간 · 플래시</option>
+                <option value="closeup">감성 클로즈업</option>
+                <option value="travel">카페 · 여행</option>
+                <option value="custom">내 레시피</option>
+              </select>
+              <button class="btn-soft" id="cancelSaveRecipeBtn" type="button">취소</button>
+              <button class="btn-forest" id="confirmSaveRecipeBtn" type="button" style="min-height:36px;padding:7px 14px;font-size:12.5px;">저장</button>
+            </div>
+          </div>
+          <div class="recipe-grid" id="recipeGrid"></div>
+        </section>
+
+        <!-- 3. Shooting Axes -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>촬영 설정</h2>
+              <p>각 축을 조합하고, 고정하고 싶은 항목은 잠가 두세요.</p>
+            </div>
+            <button class="btn-soft" id="randomAllBtn" type="button"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/></svg>전체 랜덤</button>
+          </div>
+          <div class="axis-list" id="axisList"></div>
+        </section>
+
+        <!-- 4. Film Effects -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>필름 효과</h2>
+              <p>아날로그 그레인부터 초기 CCD 색감까지 세밀하게 조정하세요.</p>
+            </div>
+            <button class="btn-soft" id="resetFilmBtn" type="button">초기화</button>
+          </div>
+          <div class="pill-row" id="filmPresetRow"></div>
+          <div class="slider-grid" id="sliderGrid"></div>
+        </section>
+
+        <!-- 5. Scene & Output -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>장면 및 출력 설정</h2>
+              <p>장면 디테일과 화면 비율, 장수를 정하세요.</p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="sceneInput">장면 설명</label>
+            <textarea id="sceneInput" rows="3" placeholder="예: At an old window, resting the chin on the hand..."></textarea>
+          </div>
+
+          <div class="field" id="outfitTextField">
+            <label for="outfitInput">프리셋 / 직접 입력 의상 설명</label>
+            <input id="outfitInput" type="text" placeholder="예: a cream knit cardigan">
+          </div>
+
+          <div class="field">
+            <label>화면 비율</label>
+            <div class="pill-row" id="ratioRow"></div>
+          </div>
+
+          <div class="field">
+            <label>생성 장수</label>
+            <div class="pill-row" id="countRow"></div>
+          </div>
+
+          <div class="field">
+            <label for="extraInput">추가 지시사항 (선택)</label>
+            <input id="extraInput" type="text" placeholder="예: 보정되지 않은 자연스러운 피부, 날카롭지 않은 눈매 등 (영문 권장)">
+          </div>
+        </section>
+      </div>
+
+      <!-- LIVE PREVIEW SIDEBAR -->
+      <aside class="preview-col">
+        <div class="preview-card">
+          <div class="preview-head">
+            <div>
+              <h2 class="preview-title">프롬프트 미리보기</h2>
+            </div>
+            <button class="btn-soft" id="copyTopBtn" type="button" style="padding:6px 10px;min-height:32px;font-size:12px;">복사</button>
+          </div>
+
+          <div class="preview-meta">
+            <span id="previewRecipeLabel">창틀 턱 괴기</span>
+            <span id="previewOutputLabel">9:16 · 1장</span>
+          </div>
+
+          <div class="prompt-box" id="promptOutput"></div>
+
+          <div class="preview-stats">
+            <span id="promptLenLabel">0자 · EN</span>
+            <span>실시간 반영</span>
+          </div>
+
+          <button class="preview-btn-light" id="saveAndCopyBtn" type="button"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>프롬프트 복사 + 히스토리 저장</button>
+
+          <div class="preview-btn-row">
+            <button class="preview-btn-outline" id="varyFourBtn" type="button"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/></svg>한 축만 바꿔서 4장</button>
+            <button class="preview-btn-outline" id="saveOnlyBtn" type="button"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>히스토리 저장</button>
+          </div>
+
+          <a class="preview-btn-outline" id="askPickleLink" href="prompt:필름 스냅 사진 생성 미니앱에 방금 저장한 설정과 프롬프트로 이미지 생성해줘"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></svg>달콩에게 생성 요청</a>
+
+          <p class="preview-note">저장 후 '달콩에게 생성 요청'을 누르면 현재 히스토리 맨 위 설정으로 이미지 생성을 부탁할 수 있어요. ChatGPT에 직접 붙여 넣을 땐 복사 버튼을 쓰면 돼요.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- HISTORY VIEW -->
+  <section id="viewHistory" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>히스토리</h2>
+          <p>저장한 프롬프트와 설정을 다시 불러오거나 복사할 수 있어요.</p>
+        </div>
+        <button class="btn-danger-soft" id="clearHistBtn" type="button">전체 삭제</button>
+      </div>
+      <div id="histList"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Reference Gallery Sheet -->
+<div class="sheet-backdrop" id="galBackdrop" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h3 id="galTitle">레퍼런스 사진 갤러리</h3>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <label class="btn-forest" style="min-height:34px;padding:6px 12px;font-size:12px;cursor:pointer;">
+          + 사진 추가
+          <input id="galAddInput" type="file" accept="image/*" multiple style="display:none;">
+        </label>
+        <button class="btn-soft" id="galCloseBtn" type="button" style="min-height:34px;padding:6px 11px;">닫기</button>
+      </div>
+    </div>
+    <p style="margin:0;font-size:12px;color:var(--ink-sub);" id="galSubtitle">저장된 사진을 탭하거나 아래 버튼으로 각 슬롯에 바로 넣을 수 있어요.</p>
+    <div id="galBody"></div>
+  </div>
+</div>
+
+<!-- 4-Variation Sheet -->
+<div class="sheet-backdrop" id="varBackdrop" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h3 id="varTitle">한 축만 바꿔서 4장</h3>
+      <button class="btn-soft" id="varCloseBtn" type="button">닫기</button>
+    </div>
+    <p style="margin:0 0 12px;font-size:12.5px;color:var(--ink-sub);" id="varSubtitle"></p>
+    <div id="varList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== DATA ====================
+const ICON_CHECK = '""" + svg(CHECK, 14) + """';
+const ICON_LOCK = '""" + svg(LOCK) + """';
+const ICON_UNLOCK = '""" + svg(UNLOCK) + """';
+const ICON_SHUFFLE = '""" + svg(SHUFFLE) + """';
+const REF_SLOTS = [
+  { key: "face", title: "얼굴 클로즈업", sub: "인물 정체성 기준", required: true, storeKey: "fs_ref_face" },
+  { key: "body", title: "반신 / 전신", sub: "체형과 의상 기준", required: false, storeKey: "fs_ref_body" },
+  { key: "style", title: "스타일 레퍼런스", sub: "구도 · 빛 · 질감만", required: false, storeKey: "fs_ref_style" }
+];
+
+const IDENTITY_MODES = [
+  { id: "face", label: "얼굴만", en: "Hair may follow the selected shooting direction. Clothing may follow the selected outfit instruction." },
+  { id: "face_hair", label: "얼굴 + 헤어", en: "Preserve the subject's exact hairstyle from the face reference. Clothing may follow the selected outfit instruction." },
+  { id: "face_hair_outfit", label: "얼굴 + 헤어 + 의상", en: "Preserve the subject's exact hairstyle and outfit from the references without changing them." }
+];
+
+const AXES = [
+  {
+    id: "distance", label: "촬영 거리", options: [
+      { id: "ecu", label: "극단 클로즈업", en: "extreme close-up portrait" },
+      { id: "cu", label: "클로즈업", en: "candid close-up" },
+      { id: "half", label: "상반신", en: "upper-body candid shot" },
+      { id: "full", label: "전신", en: "full-body candid photograph" }
+    ]
+  },
+  {
+    id: "height", label: "카메라 높이", options: [
+      { id: "high", label: "하이앵글", en: "high-angle camera" },
+      { id: "eye", label: "아이레벨", en: "eye-level camera" },
+      { id: "low", label: "로우앵글", en: "low-angle camera" }
+    ]
+  },
+  {
+    id: "angle", label: "카메라 방향", options: [
+      { id: "front", label: "정면", en: "front-facing view" },
+      { id: "34", label: "3-4", en: "three-quarter view" },
+      { id: "profile", label: "옆얼굴", en: "side profile view" },
+      { id: "ots", label: "어깨 너머", en: "over-the-shoulder view" },
+      { id: "lookback", label: "뒤돌아보기", en: "rear view looking back over the shoulder" }
+    ]
+  },
+  {
+    id: "tilt", label: "프레임 기울기", options: [
+      { id: "level", label: "수평", en: "with a level frame" },
+      { id: "slight", label: "살짝 기울임", en: "with a slightly tilted Dutch angle" },
+      { id: "strong", label: "강하게 기울임", en: "with a boldly tilted off-kilter frame" }
+    ]
+  },
+  {
+    id: "gaze", label: "시선", options: [
+      { id: "lens", label: "렌즈", en: "looking directly into the lens" },
+      { id: "side", label: "옆", en: "looking to the side" },
+      { id: "down", label: "아래", en: "gazing softly downward" },
+      { id: "far", label: "먼 곳", en: "staring off into the distance" }
+    ]
+  },
+  {
+    id: "pose", label: "몸 포즈", options: [
+      { id: "stand", label: "서 있기", en: "standing naturally" },
+      { id: "walk", label: "걷다 멈춤", en: "pausing mid-stride" },
+      { id: "lean", label: "기대기", en: "leaning casually against the wall" },
+      { id: "chin", label: "턱 괴기", en: "resting the chin in one hand" },
+      { id: "crouch", label: "쪼그려 앉기", en: "crouching down low" },
+      { id: "lie", label: "엎드리기", en: "lying on the stomach propped on elbows" }
+    ]
+  },
+  {
+    id: "framing", label: "프레이밍 장치", options: [
+      { id: "none", label: "없음", en: "clean unobstructed framing" },
+      { id: "bokeh", label: "전경 블러·보케", en: "soft out-of-focus foreground blur and bokeh" },
+      { id: "window", label: "문·창틀 프레임", en: "framed through a door or window" },
+      { id: "shelf", label: "선반 사이", en: "framed between narrow shelves" }
+    ]
+  },
+  {
+    id: "hair", label: "머리 상태", options: [
+      { id: "ref", label: "레퍼런스 그대로", en: "hair matching the facial reference" },
+      { id: "wind", label: "바람에 날림", en: "hair softly blown by the breeze" },
+      { id: "veil", label: "얼굴을 가리는 베일", en: "strands of hair drifting across the face like a veil" },
+      { id: "wet", label: "젖은 머리", en: "slightly damp tousled hair" }
+    ]
+  },
+  {
+    id: "setting", label: "장소와 빛", options: [
+      { id: "win_gold", label: "창가 황금빛", en: "golden sunlight by a window" },
+      { id: "book", label: "헌책방 오후", en: "quiet used bookstore in late afternoon light" },
+      { id: "bridge", label: "육교 황혼", en: "pedestrian overpass at blue-hour twilight" },
+      { id: "station", label: "기차역 밤", en: "train station platform at night under fluorescent lights" },
+      { id: "flash_room", label: "방 안 플래시", en: "dim vintage room lit by direct on-camera flash" },
+      { id: "sun_street", label: "햇빛 거리", en: "sun-drenched neighborhood street" }
+    ]
+  },
+  {
+    id: "outfit", label: "의상", options: [
+      { id: "ref", label: "레퍼런스 의상", en: "" },
+      { id: "preset", label: "프리셋 의상", en: "" },
+      { id: "custom", label: "직접 입력", en: "" }
+    ]
+  }
+];
+
+const SLIDERS = [
+  { id: "grain", label: "그레인", left: "약함", right: "강함", def: 45, desc: v => v < 20 ? "very fine minimal grain" : v < 40 ? "light natural film grain" : v < 65 ? "moderate organic film grain" : "heavy pronounced analog film grain" },
+  { id: "halation", label: "할레이션·블루밍", left: "약함", right: "강함", def: 74, desc: v => v < 20 ? "crisp highlights with no halation" : v < 50 ? "subtle warm highlight bloom" : v < 75 ? "pronounced halation and bloom" : "strong dreamy halation glowing around highlights" },
+  { id: "temp", label: "색온도", left: "따뜻함", right: "틸", def: 18, desc: v => v < 25 ? "very warm amber color cast" : v < 45 ? "warm golden-tinted white balance" : v < 60 ? "neutral balanced tones" : v < 80 ? "cool cyan-tinted tones" : "strong cool teal CCD color cast" },
+  { id: "sat", label: "채도", left: "약함", right: "강함", def: 47, desc: v => v < 25 ? "muted faded film colors" : v < 55 ? "natural film saturation" : "rich vivid nostalgic saturation" },
+  { id: "contrast", label: "대비·블랙레벨", left: "약함", right: "강함", def: 35, desc: v => v < 30 ? "very low contrast with milky lifted shadows" : v < 55 ? "soft contrast with lifted blacks" : v < 80 ? "balanced filmic contrast" : "deep punchy contrast with dark shadows" },
+  { id: "soft", label: "소프트 포커스", left: "약함", right: "강함", def: 44, desc: v => v < 20 ? "sharp vintage lens rendering" : v < 55 ? "gentle soft focus" : "dreamy hazy soft-focus lens bloom" },
+  { id: "vignette", label: "비네트", left: "약함", right: "강함", def: 28, desc: v => v < 15 ? "no noticeable vignette" : v < 45 ? "subtle corner shading" : "heavy vintage edge vignetting" },
+  { id: "dust", label: "먼지·스크래치", left: "약함", right: "강함", def: 24, desc: v => v < 12 ? "clean scan without dust" : v < 40 ? "occasional fine dust" : "visible analog dust specks and faint scratches" },
+  { id: "chroma", label: "색수차", left: "약함", right: "강함", def: 17, desc: v => v < 20 ? "no color fringing" : v < 55 ? "subtle chromatic aberration at edges" : "noticeable vintage lens color fringing" },
+  { id: "flash", label: "플래시 강도", left: "약함", right: "강함", def: 0, desc: v => v < 10 ? "available light only, no flash" : v < 45 ? "soft fill flash" : v < 75 ? "direct compact camera flash" : "harsh bright direct flash with crisp shadow behind subject" },
+  { id: "motion", label: "모션 블러", left: "약함", right: "강함", def: 15, desc: v => v < 20 ? "sharp frozen motion" : v < 55 ? "slight candid motion blur" : "expressive slow-shutter motion blur" },
+  { id: "exposure", label: "노출", left: "어두움", right: "밝음", def: 62, desc: v => v < 30 ? "moody underexposed look" : v < 55 ? "balanced natural exposure" : v < 75 ? "slightly overexposed" : "bright airy overexposed highlights" }
+];
+
+const FILM_PRESETS = [
+  { id: "golden", label: "황금빛 창가", values: { grain:45, halation:74, temp:18, sat:47, contrast:35, soft:44, vignette:28, dust:24, chroma:17, flash:0, motion:15, exposure:62 } },
+  { id: "teal", label: "틸 CCD 밤", values: { grain:60, halation:45, temp:84, sat:42, contrast:48, soft:30, vignette:38, dust:20, chroma:42, flash:12, motion:28, exposure:44 } },
+  { id: "flash", label: "직접 플래시", values: { grain:52, halation:32, temp:48, sat:56, contrast:72, soft:14, vignette:40, dust:18, chroma:22, flash:88, motion:18, exposure:54 } },
+  { id: "blue", label: "블루아워", values: { grain:48, halation:58, temp:76, sat:38, contrast:32, soft:36, vignette:32, dust:15, chroma:25, flash:0, motion:24, exposure:46 } },
+  { id: "lowlight", label: "저조도 그레인", values: { grain:82, halation:62, temp:52, sat:35, contrast:42, soft:48, vignette:44, dust:35, chroma:30, flash:0, motion:42, exposure:36 } }
+];
+
+const RECIPE_CATS = [
+  { id: "all", label: "전체" },
+  { id: "indoor", label: "실내 · 창가" },
+  { id: "street", label: "거리 · 일상" },
+  { id: "night", label: "야간 · 플래시" },
+  { id: "closeup", label: "감성 클로즈업" },
+  { id: "travel", label: "카페 · 여행" },
+  { id: "custom", label: "내 레시피" }
+];
+
+const RECIPES = [
+  {
+    id: "shelf_back", cat: "indoor", title: "선반 사이 역광", desc: "책 사이로 스며드는 빛",
+    axes: { distance:"cu", height:"eye", angle:"34", tilt:"level", gaze:"side", pose:"stand", framing:"shelf", hair:"ref", setting:"book", outfit:"preset" },
+    scene: "Tucked between tall wooden bookshelves in an old bookstore, warm late-afternoon backlight slips through the gaps.",
+    outfitText: "an oversized charcoal knit sweater", film: "golden"
+  },
+  {
+    id: "window_chin", cat: "indoor", title: "창틀 턱 괴기", desc: "오후의 느린 순간",
+    axes: { distance:"cu", height:"eye", angle:"34", tilt:"level", gaze:"side", pose:"chin", framing:"window", hair:"ref", setting:"win_gold", outfit:"preset" },
+    scene: "At an old window, resting the chin on the hand against a wooden sill; golden rays softly wash across the face.",
+    outfitText: "a cream knit cardigan", film: "golden"
+  },
+  {
+    id: "bookstore_crouch", cat: "indoor", title: "헌책방 쪼그리기", desc: "오래된 종이의 오후",
+    axes: { distance:"full", height:"eye", angle:"34", tilt:"slight", gaze:"down", pose:"crouch", framing:"shelf", hair:"ref", setting:"book", outfit:"preset" },
+    scene: "Crouching beside low stacks of yellowed paperbacks in a cramped used bookstore, glancing down quietly.",
+    outfitText: "a vintage corduroy jacket over a white tee and relaxed denim", film: "lowlight"
+  },
+  {
+    id: "bed_morning", cat: "indoor", title: "침대 아침 햇살", desc: "부드러운 오전의 이불 위",
+    axes: { distance:"cu", height:"high", angle:"34", tilt:"slight", gaze:"side", pose:"lie", framing:"bokeh", hair:"ref", setting:"win_gold", outfit:"preset" },
+    scene: "Resting on rumpled white linen bedding near a bright morning window with soft sheer curtain shadows falling across the sheets.",
+    outfitText: "a soft ivory cotton lounge shirt", film: "golden"
+  },
+  {
+    id: "locker_back", cat: "street", title: "사물함 복도 역광", desc: "고요한 복도의 끝",
+    axes: { distance:"half", height:"eye", angle:"34", tilt:"level", gaze:"far", pose:"lean", framing:"window", hair:"wind", setting:"win_gold", outfit:"preset" },
+    scene: "Leaning against faded metal lockers along a quiet hallway, bright backlit window glow behind the shoulders.",
+    outfitText: "a crisp white shirt with a dark navy cardigan draped over shoulders", film: "golden"
+  },
+  {
+    id: "bridge_blue", cat: "night", title: "육교 황혼 블루아워", desc: "푸른 도시의 잔광",
+    axes: { distance:"half", height:"low", angle:"34", tilt:"slight", gaze:"far", pose:"lean", framing:"bokeh", hair:"wind", setting:"bridge", outfit:"preset" },
+    scene: "Standing by the railing of an old pedestrian overpass during blue hour as blurry car headlights streak far below.",
+    outfitText: "a dark wool coat with a soft muffler", film: "blue"
+  },
+  {
+    id: "car_cam", cat: "street", title: "차 안 카메라 들기", desc: "차창 사이의 불완전한 빛",
+    axes: { distance:"cu", height:"eye", angle:"34", tilt:"slight", gaze:"lens", pose:"stand", framing:"window", hair:"ref", setting:"win_gold", outfit:"preset" },
+    scene: "Inside the backseat of an old car at dusk, reflections rippling across the glass as streetlights pass by.",
+    outfitText: "a relaxed gray sweatshirt", film: "teal"
+  },
+  {
+    id: "station_night", cat: "night", title: "기차역 밤 뒤돌아보기", desc: "밤 플랫폼의 시선",
+    axes: { distance:"half", height:"eye", angle:"lookback", tilt:"level", gaze:"lens", pose:"walk", framing:"bokeh", hair:"wind", setting:"station", outfit:"preset" },
+    scene: "On a quiet late-night train platform under cool fluorescent tubes, turning back mid-walk toward the camera.",
+    outfitText: "a black leather jacket over a knit top", film: "teal"
+  },
+  {
+    id: "tatami_flash", cat: "night", title: "다다미 플래시 엎드리기", desc: "직접 플래시의 오래된 방",
+    axes: { distance:"cu", height:"high", angle:"34", tilt:"slight", gaze:"lens", pose:"lie", framing:"none", hair:"ref", setting:"flash_room", outfit:"preset" },
+    scene: "Lying on a worn tatami floor in a dimly lit Japanese room, photographed with harsh direct compact camera flash.",
+    outfitText: "a soft vintage cotton lounge top", film: "flash"
+  },
+  {
+    id: "conv_neon", cat: "night", title: "편의점 네온 밤", desc: "초록빛 형광등 아래 스냅",
+    axes: { distance:"half", height:"eye", angle:"34", tilt:"slight", gaze:"lens", pose:"lean", framing:"bokeh", hair:"ref", setting:"station", outfit:"preset" },
+    scene: "Standing outside a late-night corner convenience store, cool green-white fluorescent spill illuminating the face against dark alley shadows.",
+    outfitText: "a casual dark zip-up jacket over a white tee", film: "teal"
+  },
+  {
+    id: "hair_veil", cat: "closeup", title: "머리카락 베일 극단 클로즈업", desc: "얼굴을 스치는 머리카락",
+    axes: { distance:"ecu", height:"eye", angle:"front", tilt:"slight", gaze:"lens", pose:"stand", framing:"bokeh", hair:"veil", setting:"win_gold", outfit:"ref" },
+    scene: "An intimate extreme close-up with thin strands of hair drifting across the cheek and eye in soft amber light.",
+    outfitText: "", film: "golden"
+  },
+  {
+    id: "mirror_film", cat: "closeup", title: "거울 셀피 필름", desc: "오래된 거울 속의 한 컷",
+    axes: { distance:"cu", height:"eye", angle:"34", tilt:"slight", gaze:"side", pose:"stand", framing:"window", hair:"ref", setting:"flash_room", outfit:"preset" },
+    scene: "Photographed as a candid reflection inside a slightly dusty vintage wall mirror in a cozy dim room.",
+    outfitText: "a cozy knit sweater with subtle silver jewelry", film: "flash"
+  },
+  {
+    id: "sun_high", cat: "street", title: "햇빛 거리 하이앵글", desc: "햇살 아래 스냅",
+    axes: { distance:"half", height:"high", angle:"34", tilt:"slight", gaze:"lens", pose:"walk", framing:"none", hair:"wind", setting:"sun_street", outfit:"preset" },
+    scene: "Captured from slightly above on a bright sunlit neighborhood alley, candid laughter paused mid-step.",
+    outfitText: "a breezy cobalt-blue knit top and cream skirt", film: "golden"
+  },
+  {
+    id: "rain_umbrella", cat: "street", title: "비 오는 우산 아래", desc: "젖은 보도블록과 물방울",
+    axes: { distance:"half", height:"eye", angle:"34", tilt:"level", gaze:"far", pose:"stand", framing:"bokeh", hair:"wet", setting:"bridge", outfit:"preset" },
+    scene: "Holding a clear vinyl umbrella on a rainy twilight street, raindrops glistening with blurred warm storefront bokeh behind.",
+    outfitText: "a beige trench coat", film: "blue"
+  },
+  {
+    id: "subway_glass", cat: "street", title: "지하철 창밖 반사", desc: "흔들리는 열차 안의 고요",
+    axes: { distance:"cu", height:"eye", angle:"profile", tilt:"level", gaze:"side", pose:"lean", framing:"window", hair:"ref", setting:"station", outfit:"preset" },
+    scene: "Leaning gently near a subway window at dusk, subtle double reflection on the glass as city lights blur past.",
+    outfitText: "a charcoal wool coat and scarf", film: "teal"
+  },
+  {
+    id: "tilt_side", cat: "closeup", title: "기울어진 프레임 옆 시선", desc: "의도적으로 비뚤어진 시선",
+    axes: { distance:"cu", height:"low", angle:"profile", tilt:"strong", gaze:"side", pose:"lean", framing:"bokeh", hair:"wind", setting:"bridge", outfit:"preset" },
+    scene: "An intentionally crooked candid frame against textured concrete walls at twilight, serene distant side gaze.",
+    outfitText: "a dark trench coat", film: "blue"
+  },
+  {
+    id: "ots_look", cat: "street", title: "어깨 너머 돌아보기", desc: "지나가다 마주친 순간",
+    axes: { distance:"half", height:"eye", angle:"ots", tilt:"level", gaze:"lens", pose:"walk", framing:"bokeh", hair:"ref", setting:"sun_street", outfit:"preset" },
+    scene: "Shot from slightly behind as the subject turns over the shoulder in passing afternoon sunlight.",
+    outfitText: "a soft ivory blouse with light blue jeans", film: "golden"
+  },
+  {
+    id: "cafe_cup", cat: "travel", title: "카페 창가 커피잔", desc: "테이블 건너편의 오후",
+    axes: { distance:"cu", height:"eye", angle:"34", tilt:"level", gaze:"lens", pose:"chin", framing:"bokeh", hair:"ref", setting:"win_gold", outfit:"preset" },
+    scene: "Seated across a small wooden cafe table with a ceramic coffee cup softly blurred in the foreground and afternoon sun streaming through the glass.",
+    outfitText: "a soft oat-beige knit cardigan", film: "golden"
+  },
+  {
+    id: "beach_breeze", cat: "travel", title: "바닷가 바람 스냅", desc: "파도와 짠 바람의 오후",
+    axes: { distance:"half", height:"eye", angle:"34", tilt:"slight", gaze:"far", pose:"stand", framing:"none", hair:"wind", setting:"sun_street", outfit:"preset" },
+    scene: "On a quiet coastal promenade at late afternoon, sea breeze brushing the hair across the cheek under hazy pastel sunlight.",
+    outfitText: "a light white linen shirt with relaxed trousers", film: "blue"
+  },
+  {
+    id: "rooftop_sunset", cat: "travel", title: "루프탑 노을 실루엣", desc: "금빛 하늘과 도시 지붕선",
+    axes: { distance:"half", height:"low", angle:"profile", tilt:"level", gaze:"far", pose:"lean", framing:"none", hair:"wind", setting:"bridge", outfit:"preset" },
+    scene: "On an open rooftop terrace at sunset, glowing amber-pink sky behind the skyline as warm backlight traces the hair.",
+    outfitText: "a vintage suede jacket over a simple white tee", film: "golden"
+  }
+];
+
+const CUSTOM_RECIPES_KEY = "fs_custom_recipes";
+let activeRecipeCat = "all";
+
+function loadCustomRecipes() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_RECIPES_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+function saveCustomRecipes(list) {
+  try { localStorage.setItem(CUSTOM_RECIPES_KEY, JSON.stringify(list)); } catch {}
+}
+function getAllRecipes() {
+  return [...loadCustomRecipes(), ...RECIPES];
+}
+
+const RATIOS = ["9:16", "4:5", "3:4", "2:3", "1:1", "16:9", "3:2", "4:3"];
+const COUNTS = [1, 2, 3, 4];
+
+const HIST_PREFIX = "fs_hist_";
+
+// ==================== STATE ====================
+let state = {
+  identity: "face",
+  recipeId: "window_chin",
+  axes: { ...RECIPES[1].axes },
+  locks: {},
+  film: { ...FILM_PRESETS[0].values },
+  scene: RECIPES[1].scene,
+  outfitText: RECIPES[1].outfitText,
+  ratio: "9:16",
+  count: 1,
+  extra: ""
+};
+
+// Load saved UI state from localStorage safely
+function loadDraft() {
+  try {
+    const raw = localStorage.getItem("fs_draft_state");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state = {
+        ...state,
+        ...parsed,
+        axes: { ...state.axes, ...(parsed.axes || {}) },
+        locks: { ...(parsed.locks || {}) },
+        film: { ...state.film, ...(parsed.film || {}) }
+      };
+    }
+  } catch {}
+}
+function saveDraft() {
+  try { localStorage.setItem("fs_draft_state", JSON.stringify(state)); } catch {}
+}
+
+// ==================== HELPERS ====================
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove("show"), 1900);
+}
+
+function getAxisOpt(axisId, optId) {
+  const ax = AXES.find(a => a.id === axisId);
+  if (!ax) return null;
+  return ax.options.find(o => o.id === optId) || ax.options[0];
+}
+
+function buildPrompt(overrideAxes = null, overrideCount = null) {
+  const a = overrideAxes || state.axes;
+  const cnt = overrideCount || state.count;
+  const idMode = IDENTITY_MODES.find(m => m.id === state.identity) || IDENTITY_MODES[0];
+
+  const p1 = `Use the attached face close-up as the sole source of the subject’s facial identity. Do not describe or reinterpret facial features in words; rely on the reference image itself. Preserve the recognizable original facial proportions, features, and natural identity. No beautification, facial redesign, age change, or ethnicity change. ${idMode.en} Use the half-body/full-body reference for body proportions and, when requested, clothing only. Borrow only composition, lighting and texture from the style reference; never copy the referenced person's face or clothing.`;
+
+  const dist = getAxisOpt("distance", a.distance).en;
+  const height = getAxisOpt("height", a.height).en;
+  const angle = getAxisOpt("angle", a.angle).en;
+  const tilt = getAxisOpt("tilt", a.tilt).en;
+  const gaze = getAxisOpt("gaze", a.gaze).en;
+  const pose = getAxisOpt("pose", a.pose).en;
+  const framing = getAxisOpt("framing", a.framing).en;
+  const hair = getAxisOpt("hair", a.hair).en;
+  const setting = getAxisOpt("setting", a.setting).en;
+
+  const p2 = `Shoot a ${dist}. Camera placement: ${height}, ${angle}, ${tilt}. The subject is ${gaze}, ${pose}. Framing: ${framing}. Hair: ${hair}.`;
+
+  const sceneClean = (state.scene || "").trim();
+  const p3 = `Setting and lighting: ${setting}.${sceneClean ? " " + sceneClean : ""} If any scene detail conflicts with the selected shooting axes, the selected axes take precedence.`;
+
+  let p4 = "";
+  if (a.outfit === "ref") {
+    p4 = "Wear the same outfit shown in the attached reference image.";
+  } else if (state.outfitText && state.outfitText.trim()) {
+    p4 = `Wear ${state.outfitText.trim().replace(/\.$/, "")}.`;
+  }
+
+  const filmDescs = SLIDERS.map(s => s.desc(state.film[s.id] ?? s.def)).join(", ");
+  const p5 = `Capture the look of an early-2000s Japanese compact CCD camera blended with vintage analog film, with ${filmDescs}.`;
+
+  const p6 = `Preserve real skin texture, including naturally visible pores, fine texture, subtle tonal variation and authentic shadows. No waxy or plastic skin, artificial smoothing, or airbrushing.`;
+
+  const extra = (state.extra || "").trim();
+  const p7 = `${extra ? extra + " " : ""}No watermarks, text, logos, borders, collage, malformed hands or fingers, or HDR processing. Aspect ratio ${state.ratio}. Generate ${cnt} independent photograph${cnt > 1 ? "s" : ""}, each as a separate image, never a collage.`;
+
+  return [p1, p2, p3, p4, p5, p6, p7].filter(Boolean).join("\n\n");
+}
+
+function copyText(text) {
+  return Promise.resolve(fallbackCopy(text));
+}
+function fallbackCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    return true;
+  } catch {
+    document.body.removeChild(ta);
+    return false;
+  }
+}
+
+// ==================== REFERENCE IMAGES & GALLERY ====================
+const GAL_PREFIX = "fs_gal_";
+let galTargetSlot = null;
+
+function listGallery() {
+  const items = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(GAL_PREFIX)) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(k));
+        if (parsed && parsed.data) items.push({ key: k, ...parsed });
+      } catch {}
+    }
+  }
+  return items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+}
+
+function addToGallery(name, data) {
+  const exists = listGallery().some(g => g.data === data);
+  if (exists) return false;
+  const ts = Date.now();
+  const uid = `${ts}_${Math.floor(Math.random() * 10000)}`;
+  try {
+    localStorage.setItem(GAL_PREFIX + uid, JSON.stringify({ ts, name: name || "레퍼런스 사진", data }));
+    return true;
+  } catch {
+    showToast("저장 공간이 부족해요. 안 쓰는 사진을 지워 주세요.");
+    return false;
+  }
+}
+
+function updateGalCount() {
+  const el = document.getElementById("galCount");
+  if (el) el.textContent = listGallery().length;
+}
+
+function compressImage(file, maxW = 420, quality = 0.68) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxW / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = ev.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function assignPhotoToSlot(slotKey, name, data) {
+  const slot = REF_SLOTS.find(s => s.key === slotKey);
+  if (!slot) return;
+  try {
+    localStorage.setItem(slot.storeKey, JSON.stringify({ name: name || "레퍼런스", data }));
+    renderRefs();
+    showToast(`${slot.title}에 적용했어요!`);
+  } catch {
+    showToast("저장 공간이 부족해요.");
+  }
+}
+
+function openGallery(targetSlotKey = null) {
+  galTargetSlot = targetSlotKey;
+  const target = REF_SLOTS.find(s => s.key === targetSlotKey);
+  document.getElementById("galTitle").textContent = target ? `${target.title} · 저장 사진 선택` : "레퍼런스 사진 갤러리";
+  document.getElementById("galSubtitle").textContent = target
+    ? `사진을 탭하면 ‘${target.title}’ 슬롯에 바로 들어갑니다.`
+    : "저장된 사진 아래의 버튼으로 각 슬롯에 바로 넣을 수 있어요.";
+  renderGallery();
+  document.getElementById("galBackdrop").classList.add("open");
+}
+
+function renderGallery() {
+  updateGalCount();
+  const body = document.getElementById("galBody");
+  const items = listGallery();
+  if (!items.length) {
+    body.innerHTML = `<div style="text-align:center;padding:30px 10px;font-size:12.5px;color:var(--ink-mute);">아직 저장된 레퍼런스 사진이 없어요.<br>위 <strong>+ 사진 추가</strong>로 올리거나 슬롯에 업로드하면 여기에 쌓여요!</div>`;
+    return;
+  }
+  const grid = document.createElement("div");
+  grid.className = "gal-grid";
+  items.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "gal-item";
+    card.innerHTML = `
+      <div class="gal-thumb">
+        <img src="${item.data}" alt="${(item.name || "").replace(/"/g, "&quot;")}">
+        <button type="button" class="gal-del" aria-label="삭제">×</button>
+      </div>
+      <div class="gal-name">${item.name || "사진"}</div>
+      <div class="gal-assign">
+        <button type="button" data-as="face">얼굴</button>
+        <button type="button" data-as="body">반신</button>
+        <button type="button" data-as="style">스타일</button>
+      </div>
+    `;
+    card.querySelector(".gal-thumb").addEventListener("click", (e) => {
+      if (e.target.closest(".gal-del")) return;
+      if (galTargetSlot) {
+        assignPhotoToSlot(galTargetSlot, item.name, item.data);
+        document.getElementById("galBackdrop").classList.remove("open");
+      }
+    });
+    card.querySelectorAll("[data-as]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        assignPhotoToSlot(btn.getAttribute("data-as"), item.name, item.data);
+        if (galTargetSlot) document.getElementById("galBackdrop").classList.remove("open");
+      });
+    });
+    const delBtn = card.querySelector(".gal-del");
+    let armed = false;
+    delBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!armed) {
+        armed = true;
+        delBtn.textContent = "!";
+        delBtn.title = "한 번 더 눌러 삭제";
+        setTimeout(() => { armed = false; delBtn.textContent = "×"; }, 2200);
+        return;
+      }
+      localStorage.removeItem(item.key);
+      renderGallery();
+      showToast("갤러리에서 삭제했어요.");
+    });
+    grid.appendChild(card);
+  });
+  body.innerHTML = "";
+  body.appendChild(grid);
+}
+
+function renderRefs() {
+  updateGalCount();
+  const grid = document.getElementById("refGrid");
+  grid.innerHTML = "";
+  REF_SLOTS.forEach(slot => {
+    let saved = null;
+    try {
+      const raw = localStorage.getItem(slot.storeKey);
+      if (raw) saved = JSON.parse(raw);
+    } catch {}
+
+    const card = document.createElement("div");
+    card.className = "ref-slot";
+    card.innerHTML = `
+      <div class="ref-slot-top">
+        <span class="ref-slot-title">${slot.title}</span>
+        ${slot.required ? '<span class="badge-req">필수</span>' : ''}
+      </div>
+      <div class="ref-slot-sub">${slot.sub}</div>
+      <div class="ref-box" data-slot="${slot.key}">
+        ${saved && saved.data ? `<img src="${saved.data}" alt="${slot.title}"><button type="button" class="ref-remove" data-rm="${slot.key}" aria-label="제거">×</button>` : `<span>탭하여<br>사진 선택</span>`}
+      </div>
+      <div class="ref-actions">
+        <label class="ref-upload-label">
+          업로드
+          <input type="file" accept="image/*" multiple data-file="${slot.key}">
+        </label>
+        <button type="button" class="ref-pick-btn" data-pick="${slot.key}">저장사진</button>
+      </div>
+      <div class="ref-meta">${saved && saved.name ? saved.name : "선택 없음"}</div>
+    `;
+
+    const input = card.querySelector(`input[data-file="${slot.key}"]`);
+    input.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      try {
+        let firstData = null;
+        let firstName = "";
+        let addedCount = 0;
+        for (const file of files) {
+          const data = await compressImage(file);
+          if (!firstData) { firstData = data; firstName = file.name; }
+          if (addToGallery(file.name, data)) addedCount++;
+        }
+        if (firstData) {
+          localStorage.setItem(slot.storeKey, JSON.stringify({ name: firstName, data: firstData }));
+        }
+        renderRefs();
+        showToast(files.length > 1
+          ? `${files.length}장 저장 & 첫 사진 적용 완료!`
+          : `${slot.title} 저장 & 갤러리 기록 완료!`);
+      } catch {
+        showToast("이미지를 불러오지 못했어요.");
+      }
+      input.value = "";
+    });
+
+    card.querySelector(`[data-pick="${slot.key}"]`).addEventListener("click", () => {
+      openGallery(slot.key);
+    });
+
+    const box = card.querySelector(".ref-box");
+    box.addEventListener("click", (e) => {
+      if (e.target.closest(".ref-remove")) return;
+      input.click();
+    });
+
+    const rm = card.querySelector(".ref-remove");
+    if (rm) {
+      rm.addEventListener("click", (e) => {
+        e.stopPropagation();
+        localStorage.removeItem(slot.storeKey);
+        renderRefs();
+        showToast("슬롯을 비웠어요. (갤러리엔 남아 있어요)");
+      });
+    }
+    grid.appendChild(card);
+  });
+}
+
+document.getElementById("openGalleryBtn").addEventListener("click", () => openGallery(null));
+document.getElementById("galCloseBtn").addEventListener("click", () => {
+  document.getElementById("galBackdrop").classList.remove("open");
+});
+document.getElementById("galBackdrop").addEventListener("click", (e) => {
+  if (e.target.id === "galBackdrop") document.getElementById("galBackdrop").classList.remove("open");
+});
+document.getElementById("galAddInput").addEventListener("change", async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  try {
+    let added = 0;
+    for (const file of files) {
+      const data = await compressImage(file);
+      if (addToGallery(file.name, data)) added++;
+    }
+    renderGallery();
+    showToast(files.length > 1
+      ? `${added}장 갤러리에 추가했어요!`
+      : added ? "갤러리에 추가했어요!" : "이미 저장된 사진이에요.");
+  } catch {
+    showToast("이미지를 불러오지 못했어요.");
+  }
+  e.target.value = "";
+});
+
+document.getElementById("clearAllRefsBtn").addEventListener("click", () => {
+  REF_SLOTS.forEach(s => localStorage.removeItem(s.storeKey));
+  renderRefs();
+  showToast("슬롯을 모두 비웠어요. (갤러리 기록 유지)");
+});
+
+// ==================== RENDER CONTROLS ====================
+function renderIdentity() {
+  const row = document.getElementById("identityRow");
+  row.innerHTML = "";
+  IDENTITY_MODES.forEach(m => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pill" + (state.identity === m.id ? " active" : "");
+    b.innerHTML = (state.identity === m.id ? ICON_CHECK : "") + `<span>${m.label}</span>`;
+    b.addEventListener("click", () => {
+      state.identity = m.id;
+      saveDraft();
+      renderIdentity();
+      updatePreview();
+    });
+    row.appendChild(b);
+  });
+}
+
+function renderRecipes() {
+  const catRow = document.getElementById("recipeCatRow");
+  catRow.innerHTML = "";
+  const all = getAllRecipes();
+  RECIPE_CATS.forEach(c => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pill" + (activeRecipeCat === c.id ? " active" : "");
+    b.style.minHeight = "34px";
+    b.style.padding = "6px 11px";
+    b.style.fontSize = "12px";
+    const cnt = c.id === "all" ? all.length : all.filter(r => r.cat === c.id || (c.id === "custom" && r.isCustom)).length;
+    b.textContent = `${c.label} (${cnt})`;
+    b.addEventListener("click", () => {
+      activeRecipeCat = c.id;
+      renderRecipes();
+    });
+    catRow.appendChild(b);
+  });
+
+  const grid = document.getElementById("recipeGrid");
+  grid.innerHTML = "";
+  const filtered = all.filter(r => {
+    if (activeRecipeCat === "all") return true;
+    if (activeRecipeCat === "custom") return !!r.isCustom || r.cat === "custom";
+    return r.cat === activeRecipeCat;
+  });
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px 10px;font-size:12.5px;color:var(--ink-mute);">이 카테고리에 아직 저장된 레시피가 없어요. <strong>+ 내 레시피 추가</strong>로 만들어 보세요!</div>`;
+    return;
+  }
+
+  filtered.forEach(r => {
+    const b = document.createElement("div");
+    b.className = "recipe-card" + (state.recipeId === r.id ? " active" : "");
+    b.style.position = "relative";
+    b.innerHTML = `
+      <div class="recipe-title" style="padding-right:${r.isCustom ? "20px" : "0"};">${r.title}</div>
+      <div class="recipe-desc">${r.desc}</div>
+      ${r.isCustom ? `<button type="button" data-del-rec title="삭제" style="position:absolute;top:6px;right:6px;border:0;background:transparent;color:inherit;opacity:0.65;font-size:13px;cursor:pointer;padding:2px 4px;">×</button>` : ""}
+    `;
+    b.addEventListener("click", (e) => {
+      if (e.target.closest("[data-del-rec]")) return;
+      state.recipeId = r.id;
+      Object.keys(r.axes || {}).forEach(k => {
+        if (!state.locks[k]) state.axes[k] = r.axes[k];
+      });
+      state.scene = r.scene || "";
+      state.outfitText = r.outfitText || "";
+      if (r.filmValues) {
+        state.film = { ...r.filmValues };
+      } else {
+        const fp = FILM_PRESETS.find(f => f.id === r.film);
+        if (fp) state.film = { ...fp.values };
+      }
+      document.getElementById("sceneInput").value = state.scene;
+      document.getElementById("outfitInput").value = state.outfitText;
+      saveDraft();
+      renderAll();
+      showToast(`‘${r.title}’ 적용!`);
+    });
+    const delBtn = b.querySelector("[data-del-rec]");
+    if (delBtn) {
+      let armed = false;
+      delBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!armed) {
+          armed = true;
+          delBtn.textContent = "삭제?";
+          delBtn.style.fontSize = "10.5px";
+          setTimeout(() => { armed = false; delBtn.textContent = "×"; delBtn.style.fontSize = "13px"; }, 2200);
+          return;
+        }
+        const next = loadCustomRecipes().filter(x => x.id !== r.id);
+        saveCustomRecipes(next);
+        if (state.recipeId === r.id) state.recipeId = "custom";
+        renderRecipes();
+        updatePreview();
+        showToast("내 레시피를 삭제했어요.");
+      });
+    }
+    grid.appendChild(b);
+  });
+}
+
+document.getElementById("openSaveRecipeBtn").addEventListener("click", () => {
+  document.getElementById("saveRecipeBox").classList.toggle("hidden");
+});
+document.getElementById("cancelSaveRecipeBtn").addEventListener("click", () => {
+  document.getElementById("saveRecipeBox").classList.add("hidden");
+});
+document.getElementById("confirmSaveRecipeBtn").addEventListener("click", () => {
+  const title = (document.getElementById("newRecipeTitle").value || "").trim();
+  const desc = (document.getElementById("newRecipeDesc").value || "").trim() || "내가 저장한 스냅 조합";
+  const cat = document.getElementById("newRecipeCat").value || "custom";
+  if (!title) {
+    showToast("레시피 이름을 입력해 주세요.");
+    return;
+  }
+  const newRec = {
+    id: "custom_" + Date.now(),
+    cat,
+    isCustom: true,
+    title,
+    desc,
+    axes: { ...state.axes },
+    scene: state.scene,
+    outfitText: state.outfitText,
+    filmValues: { ...state.film }
+  };
+  const list = loadCustomRecipes();
+  list.unshift(newRec);
+  saveCustomRecipes(list);
+  state.recipeId = newRec.id;
+  document.getElementById("newRecipeTitle").value = "";
+  document.getElementById("newRecipeDesc").value = "";
+  document.getElementById("saveRecipeBox").classList.add("hidden");
+  activeRecipeCat = cat;
+  saveDraft();
+  renderRecipes();
+  updatePreview();
+  showToast(`‘${title}’ 저장 완료!`);
+});
+
+document.getElementById("customModeBtn").addEventListener("click", () => {
+  state.recipeId = "custom";
+  saveDraft();
+  renderRecipes();
+  updatePreview();
+  showToast("직접 조합 모드");
+});
+
+function renderAxes() {
+  const list = document.getElementById("axisList");
+  list.innerHTML = "";
+  AXES.forEach(ax => {
+    const isLocked = !!state.locks[ax.id];
+    const item = document.createElement("div");
+    item.className = "axis-item";
+
+    const top = document.createElement("div");
+    top.className = "axis-top";
+    top.innerHTML = `<div class="axis-name">${ax.label}</div>`;
+
+    const tools = document.createElement("div");
+    tools.className = "axis-tools";
+    const lockBtn = document.createElement("button");
+    lockBtn.type = "button";
+    lockBtn.className = "icon-btn" + (isLocked ? " locked" : "");
+    lockBtn.title = isLocked ? "잠금 해제" : "잠금";
+    lockBtn.setAttribute("aria-label", isLocked ? "잠금 해제" : "잠금");
+    lockBtn.setAttribute("aria-pressed", String(isLocked));
+    lockBtn.innerHTML = isLocked ? ICON_LOCK : ICON_UNLOCK;
+    lockBtn.addEventListener("click", () => {
+      state.locks[ax.id] = !state.locks[ax.id];
+      saveDraft();
+      renderAxes();
+    });
+
+    const randBtn = document.createElement("button");
+    randBtn.type = "button";
+    randBtn.className = "icon-btn";
+    randBtn.title = "랜덤";
+    randBtn.setAttribute("aria-label", "랜덤");
+    randBtn.innerHTML = ICON_SHUFFLE;
+    randBtn.addEventListener("click", () => {
+      if (state.locks[ax.id]) {
+        showToast(`${ax.label}이 잠겨 있어요.`);
+        return;
+      }
+      const choices = ax.options;
+      state.axes[ax.id] = choices[Math.floor(Math.random() * choices.length)].id;
+      state.recipeId = "custom";
+      saveDraft();
+      renderRecipes();
+      renderAxes();
+      updatePreview();
+    });
+
+    tools.appendChild(lockBtn);
+    tools.appendChild(randBtn);
+    top.appendChild(tools);
+
+    const row = document.createElement("div");
+    row.className = "pill-row";
+    ax.options.forEach(opt => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pill" + (state.axes[ax.id] === opt.id ? " active" : "");
+      b.textContent = opt.label;
+      b.addEventListener("click", () => {
+        state.axes[ax.id] = opt.id;
+        state.recipeId = "custom";
+        saveDraft();
+        renderRecipes();
+        renderAxes();
+        updatePreview();
+      });
+      row.appendChild(b);
+    });
+
+    item.appendChild(top);
+    item.appendChild(row);
+    list.appendChild(item);
+  });
+}
+
+document.getElementById("randomAllBtn").addEventListener("click", () => {
+  AXES.forEach(ax => {
+    if (!state.locks[ax.id]) {
+      state.axes[ax.id] = ax.options[Math.floor(Math.random() * ax.options.length)].id;
+    }
+  });
+  state.recipeId = "custom";
+  saveDraft();
+  renderRecipes();
+  renderAxes();
+  updatePreview();
+  showToast("잠기지 않은 항목을 랜덤 조합했어요!");
+});
+
+function renderFilm() {
+  const row = document.getElementById("filmPresetRow");
+  row.innerHTML = "";
+  FILM_PRESETS.forEach(fp => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pill";
+    const isMatch = SLIDERS.every(s => (state.film[s.id] ?? s.def) === fp.values[s.id]);
+    if (isMatch) b.classList.add("active");
+    b.textContent = fp.label;
+    b.addEventListener("click", () => {
+      state.film = { ...fp.values };
+      saveDraft();
+      renderFilm();
+      updatePreview();
+    });
+    row.appendChild(b);
+  });
+
+  const grid = document.getElementById("sliderGrid");
+  grid.innerHTML = "";
+  SLIDERS.forEach(s => {
+    const val = state.film[s.id] ?? s.def;
+    const item = document.createElement("div");
+    item.className = "slider-item";
+    item.innerHTML = `
+      <div class="slider-head"><span>${s.label}</span><span class="slider-val" id="sval_${s.id}">${val}</span></div>
+      <input type="range" min="0" max="100" value="${val}" data-sid="${s.id}">
+      <div class="slider-ends"><span>${s.left}</span><span>${s.right}</span></div>
+      <div class="slider-en" id="sen_${s.id}">${s.desc(val)}</div>
+    `;
+    const input = item.querySelector("input");
+    input.addEventListener("input", () => {
+      const v = Number(input.value);
+      state.film[s.id] = v;
+      document.getElementById("sval_" + s.id).textContent = v;
+      document.getElementById("sen_" + s.id).textContent = s.desc(v);
+      saveDraft();
+      updatePreview();
+    });
+    grid.appendChild(item);
+  });
+}
+
+document.getElementById("resetFilmBtn").addEventListener("click", () => {
+  state.film = { ...FILM_PRESETS[0].values };
+  saveDraft();
+  renderFilm();
+  updatePreview();
+  showToast("필름 효과 초기화 완료");
+});
+
+function renderOutputs() {
+  const ratioRow = document.getElementById("ratioRow");
+  ratioRow.innerHTML = "";
+  RATIOS.forEach(r => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pill" + (state.ratio === r ? " active" : "");
+    b.textContent = r;
+    b.addEventListener("click", () => {
+      state.ratio = r;
+      saveDraft();
+      renderOutputs();
+      updatePreview();
+    });
+    ratioRow.appendChild(b);
+  });
+
+  const countRow = document.getElementById("countRow");
+  countRow.innerHTML = "";
+  COUNTS.forEach(c => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pill" + (state.count === c ? " active" : "");
+    b.textContent = c + "장";
+    b.addEventListener("click", () => {
+      state.count = c;
+      saveDraft();
+      renderOutputs();
+      updatePreview();
+    });
+    countRow.appendChild(b);
+  });
+
+  document.getElementById("sceneInput").value = state.scene || "";
+  document.getElementById("outfitInput").value = state.outfitText || "";
+  document.getElementById("extraInput").value = state.extra || "";
+}
+
+["sceneInput", "outfitInput", "extraInput"].forEach(id => {
+  document.getElementById(id).addEventListener("input", (e) => {
+    if (id === "sceneInput") state.scene = e.target.value;
+    if (id === "outfitInput") state.outfitText = e.target.value;
+    if (id === "extraInput") state.extra = e.target.value;
+    saveDraft();
+    updatePreview();
+  });
+});
+
+function updatePreview() {
+  const prompt = buildPrompt();
+  document.getElementById("promptOutput").textContent = prompt;
+  document.getElementById("promptLenLabel").textContent = `${prompt.length.toLocaleString()}자 · EN`;
+  const rec = getAllRecipes().find(r => r.id === state.recipeId);
+  document.getElementById("previewRecipeLabel").textContent = rec ? rec.title : "직접 조합";
+  document.getElementById("previewOutputLabel").textContent = `${state.ratio} · ${state.count}장`;
+}
+
+// ==================== HISTORY ====================
+function listHistory() {
+  const items = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(HIST_PREFIX)) {
+      try { items.push({ key: k, ...JSON.parse(localStorage.getItem(k)) }); } catch {}
+    }
+  }
+  return items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+}
+
+function saveToHistory() {
+  const ts = Date.now();
+  const rec = getAllRecipes().find(r => r.id === state.recipeId);
+  const entry = {
+    ts,
+    title: rec ? rec.title : "직접 조합",
+    dateLabel: new Date(ts).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }),
+    ratio: state.ratio,
+    count: state.count,
+    prompt: buildPrompt(),
+    snapshot: JSON.parse(JSON.stringify(state))
+  };
+  localStorage.setItem(HIST_PREFIX + ts, JSON.stringify(entry));
+  renderHistory();
+  return entry;
+}
+
+function renderHistory() {
+  const items = listHistory();
+  document.getElementById("histCount").textContent = items.length;
+  const list = document.getElementById("histList");
+  if (!items.length) {
+    list.innerHTML = `<div class="hist-empty">아직 저장된 요청이 없어요.<br>새 요청 탭에서 설정하고 저장해 보세요!</div>`;
+    return;
+  }
+  list.innerHTML = "";
+  items.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "hist-card";
+    const axSnap = item.snapshot && item.snapshot.axes ? item.snapshot.axes : {};
+    const dist = getAxisOpt("distance", axSnap.distance)?.label || "";
+    const setting = getAxisOpt("setting", axSnap.setting)?.label || "";
+    card.innerHTML = `
+      <div class="hist-top">
+        <div>
+          <div class="hist-title">${item.title}</div>
+          <div class="hist-date">${item.dateLabel || ""}</div>
+        </div>
+        <span class="hist-tag">${item.ratio} · ${item.count}장</span>
+      </div>
+      <div class="hist-tags">
+        ${dist ? `<span class="hist-tag">${dist}</span>` : ""}
+        ${setting ? `<span class="hist-tag">${setting}</span>` : ""}
+      </div>
+      <div class="var-prompt">${(item.prompt || "").replace(/</g, "&lt;")}</div>
+      <div class="hist-actions">
+        <button class="btn-soft" type="button" data-copy>복사</button>
+        <button class="btn-soft" type="button" data-load>설정 불러오기</button>
+        <button class="btn-danger-soft" type="button" data-del>삭제</button>
+      </div>
+    `;
+    card.querySelector("[data-copy]").addEventListener("click", () => {
+      copyText(item.prompt || "").then(() => showToast("프롬프트를 복사했어요!"));
+    });
+    card.querySelector("[data-load]").addEventListener("click", () => {
+      if (item.snapshot) {
+        state = JSON.parse(JSON.stringify(item.snapshot));
+        saveDraft();
+        renderAll();
+        switchTab("studio");
+        showToast("설정을 불러왔어요!");
+      }
+    });
+    let armed = false;
+    const delBtn = card.querySelector("[data-del]");
+    delBtn.addEventListener("click", () => {
+      if (!armed) {
+        armed = true;
+        delBtn.textContent = "한 번 더 눌러 삭제";
+        setTimeout(() => { armed = false; delBtn.textContent = "삭제"; }, 2500);
+        return;
+      }
+      localStorage.removeItem(item.key);
+      renderHistory();
+      showToast("삭제했어요.");
+    });
+    list.appendChild(card);
+  });
+}
+
+let clearArmed = false;
+document.getElementById("clearHistBtn").addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  if (!clearArmed) {
+    clearArmed = true;
+    btn.textContent = "한 번 더 눌러 전체 삭제";
+    setTimeout(() => { clearArmed = false; btn.textContent = "전체 삭제"; }, 2800);
+    return;
+  }
+  listHistory().forEach(it => localStorage.removeItem(it.key));
+  renderHistory();
+  clearArmed = false;
+  btn.textContent = "전체 삭제";
+  showToast("히스토리를 모두 비웠어요.");
+});
+
+// ==================== BUTTONS & TABS ====================
+document.getElementById("copyTopBtn").addEventListener("click", () => {
+  copyText(buildPrompt()).then(() => showToast("프롬프트를 복사했어요!"));
+});
+document.getElementById("saveOnlyBtn").addEventListener("click", () => {
+  saveToHistory();
+  showToast("히스토리에 저장했어요!");
+});
+document.getElementById("saveAndCopyBtn").addEventListener("click", () => {
+  const entry = saveToHistory();
+  copyText(entry.prompt).then(() => showToast("복사 & 히스토리 저장 완료!"));
+});
+
+// Vary one axis -> 4 prompts
+document.getElementById("varyFourBtn").addEventListener("click", () => {
+  const unlocked = AXES.filter(ax => !state.locks[ax.id] && ax.options.length >= 3);
+  if (!unlocked.length) {
+    showToast("잠금 해제된 축이 없어요.");
+    return;
+  }
+  const chosenAxis = unlocked.find(a => ["angle", "gaze", "pose", "setting", "height"].includes(a.id)) || unlocked[0];
+  const opts = chosenAxis.options.slice(0, 4);
+  while (opts.length < 4) opts.push(chosenAxis.options[opts.length % chosenAxis.options.length]);
+
+  document.getElementById("varTitle").textContent = `‘${chosenAxis.label}’만 바꿔서 4장`;
+  document.getElementById("varSubtitle").textContent = `나머지 설정은 그대로 두고 ${chosenAxis.label}만 다르게 조합한 4개의 프롬프트예요.`;
+
+  const list = document.getElementById("varList");
+  list.innerHTML = "";
+  opts.forEach((opt, idx) => {
+    const modAxes = { ...state.axes, [chosenAxis.id]: opt.id };
+    const pr = buildPrompt(modAxes, 1);
+    const vc = document.createElement("div");
+    vc.className = "var-card";
+    vc.innerHTML = `
+      <div class="var-card-head">
+        <span>${idx + 1}. ${chosenAxis.label}: ${opt.label}</span>
+        <button class="btn-soft" type="button" style="padding:5px 10px;min-height:30px;font-size:12px;">복사</button>
+      </div>
+      <div class="var-prompt">${pr.replace(/</g, "&lt;")}</div>
+    `;
+    vc.querySelector("button").addEventListener("click", () => {
+      copyText(pr).then(() => showToast(`${idx + 1}번 프롬프트 복사 완료!`));
+    });
+    list.appendChild(vc);
+  });
+
+  document.getElementById("varBackdrop").classList.add("open");
+});
+
+document.getElementById("varCloseBtn").addEventListener("click", () => {
+  document.getElementById("varBackdrop").classList.remove("open");
+});
+document.getElementById("varBackdrop").addEventListener("click", (e) => {
+  if (e.target.id === "varBackdrop") document.getElementById("varBackdrop").classList.remove("open");
+});
+
+function switchTab(name) {
+  const isStudio = name === "studio";
+  document.getElementById("viewStudio").classList.toggle("hidden", !isStudio);
+  document.getElementById("viewHistory").classList.toggle("hidden", isStudio);
+  document.getElementById("tabStudio").classList.toggle("active", isStudio);
+  document.getElementById("tabHistory").classList.toggle("active", !isStudio);
+  if (!isStudio) renderHistory();
+}
+document.getElementById("tabStudio").addEventListener("click", () => switchTab("studio"));
+document.getElementById("tabHistory").addEventListener("click", () => switchTab("history"));
+
+// Init
+function renderAll() {
+  renderRefs();
+  renderIdentity();
+  renderRecipes();
+  renderAxes();
+  renderFilm();
+  renderOutputs();
+  updatePreview();
+  renderHistory();
+}
+loadDraft();
+renderAll();
+</script>
+</body>
+</html>
