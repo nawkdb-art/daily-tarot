@@ -1509,7 +1509,10 @@ let dailyPool = [];
 const AUTO_SPREAD_DELAY = 450;
 let swipeHintTimer = null;
 let swipeHintLeaveTimer = null;
-let swipeHintSettleUntil = 0;
+let ribbonSweepRaf = null;
+let ribbonSweepTimers = [];
+let ribbonSweepActive = false;
+let ribbonSweepIgnoreScrollUntil = 0;
 const SWIPE_HINT_MS = 2600;
 
 function shuffledDeckCopy() {
@@ -1603,6 +1606,7 @@ function toggleShuffleDaily() {
 
 function enterPickMode() {
   cancelAutoSpread();
+  cancelRibbonSweep();
   hideSwipeHint(true);
   stopShuffling();
   shuffleCount = 0;
@@ -1653,6 +1657,46 @@ function showSwipeHint() {
   }, SWIPE_HINT_MS);
 }
 
+function cancelRibbonSweep() {
+  if (ribbonSweepRaf) { cancelAnimationFrame(ribbonSweepRaf); ribbonSweepRaf = null; }
+  ribbonSweepTimers.forEach((t) => clearTimeout(t));
+  ribbonSweepTimers = [];
+  ribbonSweepActive = false;
+  ribbonSweepIgnoreScrollUntil = performance.now() + 180;
+}
+
+// End-to-end preview sweep with rAF: 0 → far right end (1.0s) → 150ms pause → back to 0 (0.9s)
+function runRibbonSweep() {
+  cancelRibbonSweep();
+  if (REDUCED_MOTION) return;
+  const maxScroll = ribbonScroller.scrollWidth - ribbonScroller.clientWidth;
+  if (maxScroll <= 0) return;
+  const OUT_MS = 1000, PAUSE_MS = 150, BACK_MS = 900;
+  const easeInOut = (p) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+  ribbonSweepActive = true;
+  let startTs = null;
+  const step = (ts) => {
+    if (startTs === null) startTs = ts;
+    const elapsed = ts - startTs;
+    if (elapsed <= OUT_MS) {
+      ribbonScroller.scrollLeft = maxScroll * easeInOut(elapsed / OUT_MS);
+      ribbonSweepRaf = requestAnimationFrame(step);
+    } else if (elapsed <= OUT_MS + PAUSE_MS) {
+      ribbonScroller.scrollLeft = maxScroll;
+      ribbonSweepRaf = requestAnimationFrame(step);
+    } else if (elapsed <= OUT_MS + PAUSE_MS + BACK_MS) {
+      ribbonScroller.scrollLeft = maxScroll * (1 - easeInOut((elapsed - OUT_MS - PAUSE_MS) / BACK_MS));
+      ribbonSweepRaf = requestAnimationFrame(step);
+    } else {
+      ribbonScroller.scrollLeft = 0;
+      ribbonSweepRaf = null;
+      ribbonSweepActive = false;
+      ribbonSweepIgnoreScrollUntil = performance.now() + 180;
+    }
+  };
+  ribbonSweepRaf = requestAnimationFrame(step);
+}
+
 function doSpreadDaily() {
   if (dailyBusy) return;
   cancelAutoSpread();
@@ -1674,14 +1718,13 @@ function doSpreadDaily() {
   // Swipe hint badge: pops in, nudges once or twice, then fades on its own
   showSwipeHint();
 
-  // Start centered-ish so user can immediately swipe BOTH left and right
+  // End-to-end preview: glide to the far end of the fan and back to the start
+  // (first gesture/tap on the ribbon cancels it; skipped when reduced motion is on)
+  cancelRibbonSweep();
   ribbonScroller.scrollLeft = 0;
-  swipeHintSettleUntil = performance.now() + 1600;
-  setTimeout(() => {
-    if (ribbonScroller.scrollWidth > ribbonScroller.clientWidth) {
-      ribbonScroller.scrollTo({ left: Math.round((ribbonScroller.scrollWidth - ribbonScroller.clientWidth) * 0.42), behavior: REDUCED_MOTION ? "auto" : "smooth" });
-    }
-  }, 460);
+  if (!REDUCED_MOTION) {
+    ribbonSweepTimers.push(setTimeout(runRibbonSweep, 300));
+  }
 
   // Mouse drag support for desktop + lightweight touch drag detector (never hijacks native touch scroll!)
   let dragActive = false;
@@ -1754,6 +1797,7 @@ function doSpreadDaily() {
 
 function renderDailyCardState(state, animate) {
   cancelAutoSpread();
+  cancelRibbonSweep();
   hideSwipeHint(true);
   stopShuffling();
   const card = findCard(state.cardId);
@@ -1826,17 +1870,18 @@ function resetRedrawBtn() {
 dailyDeckStack.addEventListener("click", toggleShuffleDaily);
 dailySpreadBtn.addEventListener("click", doSpreadDaily);
 
-// Dismiss the swipe hint as soon as the user touches, swipes, scrolls or taps inside the ribbon
-if (swipeHint) {
-  const dismissSwipeHint = () => hideSwipeHint(true);
-  ["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) => {
-    ribbonScroller.addEventListener(ev, dismissSwipeHint, { passive: true });
-  });
-  ribbonScroller.addEventListener("scroll", () => {
-    if (performance.now() < swipeHintSettleUntil) return; // ignore the automatic centering scroll
-    dismissSwipeHint();
-  }, { passive: true });
-}
+// First touch, swipe, wheel or tap inside the ribbon stops the preview sweep and hides the hint
+const interruptRibbonAuto = () => {
+  cancelRibbonSweep();
+  hideSwipeHint(true);
+};
+["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) => {
+  ribbonScroller.addEventListener(ev, interruptRibbonAuto, { passive: true });
+});
+ribbonScroller.addEventListener("scroll", () => {
+  if (ribbonSweepActive || performance.now() < ribbonSweepIgnoreScrollUntil) return; // ignore our own preview sweep
+  interruptRibbonAuto();
+}, { passive: true });
 
 // Always start on the fresh draw screen on load (saved history stays untouched)
 enterPickMode();
