@@ -449,6 +449,7 @@ nav.tabs.tabs-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* Horizontal Swipeable Ribbon */
 .daily-spread-wrap {
+  position: relative;
   width: 100%;
   min-width: 0;
   margin: 4px 0 12px;
@@ -543,43 +544,51 @@ nav.tabs.tabs-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   box-shadow: 0 16px 26px rgba(0, 0, 0, 0.55);
 }
 
-.swipe-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 4px;
-}
-.swipe-arrow {
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
-  color: var(--gold-bright);
-  font-size: 18px;
-  line-height: 1;
-  font-weight: 700;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  touch-action: manipulation;
-  transition: background 0.15s ease, transform 0.1s ease;
-}
-.swipe-arrow:active {
-  background: var(--surface);
-  transform: scale(0.95);
-}
-@media (hover: hover) and (pointer: fine) {
-  .swipe-arrow:hover { border-color: var(--gold); }
-}
+/* Fading swipe hint badge over the ribbon (pointer-events: none so cards stay tappable) */
 .swipe-hint {
-  text-align: center;
-  font-size: 12.5px;
-  color: var(--ink-muted);
-  margin: 0;
-  flex: 1;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px 9px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 205, 165, 0.4);
+  background: rgba(12, 12, 14, 0.86);
+  color: var(--gold-bright);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 40;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+.swipe-hint svg { width: 22px; height: 22px; flex: 0 0 22px; }
+.swipe-hint.is-showing { animation: swipeHintLife 2.6s ease forwards; }
+.swipe-hint.is-showing svg { animation: swipeNudge 1.25s ease-in-out 2; }
+.swipe-hint.is-leaving { opacity: 0; transition: opacity 0.35s ease; }
+@keyframes swipeHintLife {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.94); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  78% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.98); }
+}
+@keyframes swipeNudge {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(0); }
+  75% { transform: translateX(5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-hint.is-showing { animation: none !important; opacity: 1; transition: opacity 0.35s ease !important; }
+  .swipe-hint.is-showing svg { animation: none !important; }
+  .swipe-hint.is-leaving { transition: opacity 0.35s ease !important; }
 }
 
 /* Reading Result Box */
@@ -1001,13 +1010,12 @@ nav.tabs.tabs-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
       <!-- Horizontal swipeable ribbon spread -->
       <div class="daily-spread-wrap" id="dailySpreadWrap" style="display:none;">
-        <div class="swipe-bar">
-          <button type="button" class="swipe-arrow" id="ribbonLeftBtn" aria-label="왼쪽 카드로 이동">‹</button>
-          <p class="swipe-hint">좌우로 밀거나 버튼으로 골라 주세요</p>
-          <button type="button" class="swipe-arrow" id="ribbonRightBtn" aria-label="오른쪽 카드로 이동">›</button>
-        </div>
         <div class="ribbon-scroller" id="ribbonScroller">
           <div class="ribbon-track" id="ribbonTrack"></div>
+        </div>
+        <div class="swipe-hint" id="swipeHint" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/></svg>
+          <span>좌우로 밀어서 고르기</span>
         </div>
       </div>
 
@@ -1481,6 +1489,7 @@ const stackLabel = document.getElementById("stackLabel");
 const dailySpreadWrap = document.getElementById("dailySpreadWrap");
 const ribbonScroller = document.getElementById("ribbonScroller");
 const ribbonTrack = document.getElementById("ribbonTrack");
+const swipeHint = document.getElementById("swipeHint");
 
 const dailyCardBtn = document.getElementById("dailyCardBtn");
 const dailyHint = document.getElementById("dailyHint");
@@ -1498,6 +1507,10 @@ let shuffleTimer = null;
 let autoSpreadTimer = null;
 let dailyPool = [];
 const AUTO_SPREAD_DELAY = 450;
+let swipeHintTimer = null;
+let swipeHintLeaveTimer = null;
+let swipeHintSettleUntil = 0;
+const SWIPE_HINT_MS = 2600;
 
 function shuffledDeckCopy() {
   const copy = [...CARDS];
@@ -1590,6 +1603,7 @@ function toggleShuffleDaily() {
 
 function enterPickMode() {
   cancelAutoSpread();
+  hideSwipeHint(true);
   stopShuffling();
   shuffleCount = 0;
   dailyPool = shuffledDeckCopy();
@@ -1603,6 +1617,40 @@ function enterPickMode() {
   dailyResult.style.display = "none";
   document.getElementById("resScoreFill").style.width = "0%";
   updateShuffleUI();
+}
+
+function clearSwipeHintTimers() {
+  if (swipeHintTimer) { clearTimeout(swipeHintTimer); swipeHintTimer = null; }
+  if (swipeHintLeaveTimer) { clearTimeout(swipeHintLeaveTimer); swipeHintLeaveTimer = null; }
+}
+
+function hideSwipeHint(immediate) {
+  if (!swipeHint) return;
+  clearSwipeHintTimers();
+  if (!swipeHint.classList.contains("is-showing") && !swipeHint.classList.contains("is-leaving")) return;
+  swipeHint.classList.remove("is-showing");
+  if (immediate || !REDUCED_MOTION) {
+    swipeHint.classList.remove("is-leaving");
+    return;
+  }
+  // Reduced motion: no slide, just a soft fade out before hiding
+  swipeHint.classList.add("is-leaving");
+  swipeHintLeaveTimer = setTimeout(() => {
+    swipeHintLeaveTimer = null;
+    swipeHint.classList.remove("is-leaving");
+  }, 400);
+}
+
+function showSwipeHint() {
+  if (!swipeHint) return;
+  clearSwipeHintTimers();
+  swipeHint.classList.remove("is-showing", "is-leaving");
+  void swipeHint.offsetWidth; // restart the CSS animation
+  swipeHint.classList.add("is-showing");
+  swipeHintTimer = setTimeout(() => {
+    swipeHintTimer = null;
+    hideSwipeHint(false);
+  }, SWIPE_HINT_MS);
 }
 
 function doSpreadDaily() {
@@ -1623,19 +1671,17 @@ function doSpreadDaily() {
     return `<button type="button" class="ribbon-card" data-pidx="${i}" style="animation-delay:${delay}ms;" aria-label="${i + 1}번째 카드 선택"><span class="ribbon-card-inner">${SPARK_SVG}</span></button>`;
   }).join("");
 
+  // Swipe hint badge: pops in, nudges once or twice, then fades on its own
+  showSwipeHint();
+
   // Start centered-ish so user can immediately swipe BOTH left and right
   ribbonScroller.scrollLeft = 0;
+  swipeHintSettleUntil = performance.now() + 1600;
   setTimeout(() => {
     if (ribbonScroller.scrollWidth > ribbonScroller.clientWidth) {
       ribbonScroller.scrollTo({ left: Math.round((ribbonScroller.scrollWidth - ribbonScroller.clientWidth) * 0.42), behavior: REDUCED_MOTION ? "auto" : "smooth" });
     }
   }, 460);
-
-  // Wire left/right arrow buttons so navigation is effortless even if Android edge-back catches a swipe
-  const leftBtn = document.getElementById("ribbonLeftBtn");
-  const rightBtn = document.getElementById("ribbonRightBtn");
-  if (leftBtn) leftBtn.onclick = () => ribbonScroller.scrollBy({ left: -240, behavior: REDUCED_MOTION ? "auto" : "smooth" });
-  if (rightBtn) rightBtn.onclick = () => ribbonScroller.scrollBy({ left: 240, behavior: REDUCED_MOTION ? "auto" : "smooth" });
 
   // Mouse drag support for desktop + lightweight touch drag detector (never hijacks native touch scroll!)
   let dragActive = false;
@@ -1708,6 +1754,7 @@ function doSpreadDaily() {
 
 function renderDailyCardState(state, animate) {
   cancelAutoSpread();
+  hideSwipeHint(true);
   stopShuffling();
   const card = findCard(state.cardId);
   dailyArt.innerHTML = cardSvg(card);
@@ -1778,6 +1825,18 @@ function resetRedrawBtn() {
 
 dailyDeckStack.addEventListener("click", toggleShuffleDaily);
 dailySpreadBtn.addEventListener("click", doSpreadDaily);
+
+// Dismiss the swipe hint as soon as the user touches, swipes, scrolls or taps inside the ribbon
+if (swipeHint) {
+  const dismissSwipeHint = () => hideSwipeHint(true);
+  ["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) => {
+    ribbonScroller.addEventListener(ev, dismissSwipeHint, { passive: true });
+  });
+  ribbonScroller.addEventListener("scroll", () => {
+    if (performance.now() < swipeHintSettleUntil) return; // ignore the automatic centering scroll
+    dismissSwipeHint();
+  }, { passive: true });
+}
 
 // Always start on the fresh draw screen on load (saved history stays untouched)
 enterPickMode();
