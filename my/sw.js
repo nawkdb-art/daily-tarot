@@ -19,7 +19,11 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      // HTTP 캐시(10분)를 건너뛰고 새 파일을 받아 둔다 (업데이트 직후에도 최신 HTML/bgm 보장)
+      .then((cache) => Promise.all(PRECACHE_URLS.map((url) =>
+        fetch(new Request(url, { cache: 'no-cache' }))
+          .then((res) => { if (res && res.ok) return cache.put(url, res); })
+      )))
       .then(() => self.skipWaiting())
   );
 });
@@ -49,7 +53,7 @@ self.addEventListener('fetch', (event) => {
   if (isDocument) {
     // 네트워크 우선, 실패 시 캐시 폴백
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
