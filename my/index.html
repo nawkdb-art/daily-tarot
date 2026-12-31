@@ -375,7 +375,7 @@ nav.tabs.tabs-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   position: relative;
   width: 196px;
   height: 278px;
-  margin: 4px auto 16px;
+  margin: 4px auto 36px;
   cursor: pointer;
   border: 0;
   background: transparent;
@@ -1495,7 +1495,9 @@ let dailyBusy = false;
 let shuffleCount = 0;
 let isShuffling = false;
 let shuffleTimer = null;
+let autoSpreadTimer = null;
 let dailyPool = [];
+const AUTO_SPREAD_DELAY = 450;
 
 function shuffledDeckCopy() {
   const copy = [...CARDS];
@@ -1516,6 +1518,25 @@ function stopShuffling() {
   updateShuffleUI();
 }
 
+function cancelAutoSpread() {
+  if (autoSpreadTimer) {
+    clearTimeout(autoSpreadTimer);
+    autoSpreadTimer = null;
+  }
+}
+
+// 10번째 섞기가 끝나면 잠깐(10 / 10 표시가 보이도록) 뒤 자동으로 카드를 펼친다.
+function scheduleAutoSpread() {
+  cancelAutoSpread();
+  autoSpreadTimer = setTimeout(() => {
+    autoSpreadTimer = null;
+    if (dailyBusy || isShuffling) return;
+    if (shuffleCount < MAX_SHUFFLES) return;
+    if (dailySpreadWrap.style.display === "block") return;
+    doSpreadDaily();
+  }, AUTO_SPREAD_DELAY);
+}
+
 function updateShuffleUI() {
   shuffleCountBadge.textContent = `섞기 ${shuffleCount} / ${MAX_SHUFFLES}`;
   const maxed = shuffleCount >= MAX_SHUFFLES;
@@ -1524,8 +1545,8 @@ function updateShuffleUI() {
     stackLabel.textContent = "섞는 중 · 눌러서 멈추기";
     dailyHint.textContent = `계속 섞고 있어요 (${shuffleCount} / ${MAX_SHUFFLES}). 멈추려면 카드를 다시 눌러 주세요.`;
   } else if (maxed) {
-    stackLabel.textContent = "10번 완료 · 펼쳐 보세요";
-    dailyHint.textContent = "10번 모두 섞었어요. 이제 '카드 펼치기'를 눌러 주세요.";
+    stackLabel.textContent = "10번 완료 · 자동으로 펼쳐져요";
+    dailyHint.textContent = "10번 모두 섞었어요. 잠시 후 카드를 자동으로 펼칠게요.";
   } else if (shuffleCount > 0) {
     stackLabel.textContent = "더 섞으려면 누르기";
     dailyHint.textContent = `${shuffleCount}번 섞었어요. 카드를 눌러 더 섞거나 바로 펼쳐 보세요.`;
@@ -1558,6 +1579,7 @@ function toggleShuffleDaily() {
     updateShuffleUI();
     if (shuffleCount >= MAX_SHUFFLES) {
       stopShuffling();
+      scheduleAutoSpread();
     }
   };
   tick();
@@ -1567,6 +1589,7 @@ function toggleShuffleDaily() {
 }
 
 function enterPickMode() {
+  cancelAutoSpread();
   stopShuffling();
   shuffleCount = 0;
   dailyPool = shuffledDeckCopy();
@@ -1584,6 +1607,7 @@ function enterPickMode() {
 
 function doSpreadDaily() {
   if (dailyBusy) return;
+  cancelAutoSpread();
   stopShuffling();
   if (!dailyPool.length) dailyPool = shuffledDeckCopy();
   dailyShuffleMeta.style.display = "none";
@@ -1683,6 +1707,7 @@ function doSpreadDaily() {
 }
 
 function renderDailyCardState(state, animate) {
+  cancelAutoSpread();
   stopShuffling();
   const card = findCard(state.cardId);
   dailyArt.innerHTML = cardSvg(card);

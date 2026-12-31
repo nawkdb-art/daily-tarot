@@ -3,7 +3,7 @@
    - 아이콘·manifest·카드 이미지 등 정적 파일은 캐시 우선 + 네트워크 폴백 (런타임 캐시 포함)
    - 캐시 이름은 루트(daily-tarot-*)와 겹치지 않도록 my-tarot-* 를 사용한다.
    - 다른 origin 요청은 건드리지 않는다. */
-const CACHE_NAME = 'my-tarot-v2';
+const CACHE_NAME = 'my-tarot-v3';
 const CACHE_PREFIX = 'my-tarot-';
 const PRECACHE_URLS = [
   './',
